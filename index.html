@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>مساحات العمارة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EEF3F6;
+    --grid:#D3E0E7;
+    --ink:#0F2733;
+    --ink-soft:#4A6472;
+    --line:#C4D3DA;
+    --card:#FFFFFF;
+
+    --floor:#1F4E6B;
+    --floor-soft:#E7EEF3;
+    --apt:#1E7A70;
+    --apt-soft:#E5F2EF;
+    --input:#C1651C;
+    --input-soft:#FBEADD;
+    --calc:#2E8B57;
+    --calc-soft:#E7F5EC;
+
+    --danger:#B3392A;
+    --shadow: 0 1px 2px rgba(15,39,51,.06), 0 4px 14px rgba(15,39,51,.06);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/28px 28px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/28px 28px,
+      var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans Arabic', 'Tajawal', sans-serif;
+    min-height:100vh;
+    padding-bottom:64px;
+  }
+
+  .num{ font-family:'IBM Plex Mono','IBM Plex Sans Arabic',monospace; direction:ltr; unicode-bidi:isolate; }
+
+  /* ---------- Header ---------- */
+  header.top{
+    position:sticky; top:0; z-index:40;
+    background:rgba(238,243,246,.92);
+    backdrop-filter: blur(6px);
+    border-bottom:1.5px dashed var(--line);
+    padding:14px 16px 12px;
+  }
+  .top-row{
+    display:flex; align-items:center; gap:10px; justify-content:space-between; flex-wrap:wrap;
+  }
+  .brand{ display:flex; align-items:center; gap:10px; min-width:0; flex:1 1 220px; }
+  .brand svg{ flex:none; }
+  #buildingName{
+    font-family:'Tajawal',sans-serif; font-weight:800; font-size:1.15rem;
+    color:var(--ink); background:transparent; border:none; border-bottom:2px solid transparent;
+    padding:2px 2px; width:100%; min-width:0;
+  }
+  #buildingName:focus{ outline:none; border-bottom:2px dashed var(--input); }
+  #buildingName::placeholder{ color:var(--ink-soft); font-weight:700; }
+
+  .hero-total{
+    background:var(--ink); color:var(--paper);
+    border-radius:10px; padding:8px 16px; text-align:center; flex:none;
+  }
+  .hero-total .lbl{ font-size:.68rem; opacity:.75; letter-spacing:.03em; }
+  .hero-total .val{ font-family:'IBM Plex Mono',monospace; font-size:1.35rem; font-weight:700; direction:ltr; }
+
+  .save-status{ font-size:.72rem; color:var(--ink-soft); display:flex; align-items:center; gap:6px; margin-top:6px; }
+  .save-dot{ width:7px; height:7px; border-radius:50%; background:var(--calc); transition:background .2s; }
+  .save-dot.saving{ background:var(--input); animation:pulse 1s infinite; }
+  .save-dot.error{ background:var(--danger); }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.35;} }
+
+  main{ max-width:760px; margin:0 auto; padding:16px; }
+
+  .btn{
+    font-family:'IBM Plex Sans Arabic',sans-serif; font-weight:600; font-size:.85rem;
+    border:none; border-radius:8px; padding:9px 14px; cursor:pointer;
+    display:inline-flex; align-items:center; gap:6px; transition:transform .08s, filter .15s;
+  }
+  .btn:active{ transform:scale(.97); }
+  .top-actions{ display:flex; gap:8px; margin-bottom:16px; }
+  .btn-add-floor{ background:var(--floor); color:#fff; flex:1 1 60%; justify-content:center; padding:12px; font-size:.92rem; }
+  .btn-add-floor:hover{ filter:brightness(1.08); }
+  .btn-add-roof{ background:#5B4636; color:#fff; flex:1 1 40%; justify-content:center; padding:12px; font-size:.92rem; }
+  .btn-add-roof:hover{ filter:brightness(1.12); }
+  .btn-add-apt{ background:var(--apt); color:#fff; }
+  .btn-add-room{ background:var(--input); color:#fff; }
+  .btn-ghost{ background:transparent; color:var(--danger); padding:6px 8px; }
+  .btn-ghost:hover{ background:rgba(179,57,42,.08); }
+
+  /* ---------- Empty state ---------- */
+  .empty{
+    text-align:center; padding:56px 20px; color:var(--ink-soft);
+  }
+  .empty svg{ margin-bottom:10px; opacity:.55; }
+  .empty h3{ font-family:'Tajawal',sans-serif; color:var(--ink); font-size:1.05rem; margin:0 0 4px; }
+  .empty p{ font-size:.85rem; margin:0; }
+
+  /* ---------- Floor card ---------- */
+  details.floor{
+    background:var(--card); border:1.5px solid var(--line); border-radius:12px;
+    margin-bottom:14px; box-shadow:var(--shadow); overflow:hidden;
+  }
+  details.floor > summary{
+    list-style:none; cursor:pointer; padding:12px 14px;
+    background:var(--floor-soft); display:flex; align-items:center; gap:10px;
+    border-right:5px solid var(--floor);
+  }
+  details.floor > summary::-webkit-details-marker{ display:none; }
+  .chev{ transition:transform .18s; flex:none; color:var(--floor); }
+  details[open] > summary .chev{ transform:rotate(90deg); }
+
+  details.floor.roof > summary{ background:#F1EAE3; border-right-color:#5B4636; }
+  details.floor.roof .floor-name{ color:#5B4636; }
+  details.floor.roof .chev{ color:#5B4636; }
+  details.floor.roof .badge.total{ color:#5B4636; border-color:#5B4636; }
+
+  .floor-name{
+    font-family:'Tajawal',sans-serif; font-weight:700; font-size:1rem; color:var(--floor);
+    background:transparent; border:none; border-bottom:1.5px dashed transparent; flex:1 1 auto; min-width:0; padding:1px 0;
+  }
+  .floor-name:focus{ outline:none; border-bottom:1.5px dashed var(--floor); }
+
+  .badge{
+    font-family:'IBM Plex Mono',monospace; font-size:.78rem; font-weight:600;
+    background:#fff; border:1px solid var(--line); border-radius:20px; padding:3px 10px; white-space:nowrap;
+  }
+  .badge.total{ color:var(--floor); border-color:var(--floor); }
+
+  .floor-body{ padding:12px 14px 14px; }
+  .row-toolbar{ display:flex; justify-content:flex-end; margin-bottom:10px; }
+
+  /* ---------- Apartment card ---------- */
+  details.apt{
+    background:#fff; border:1.5px dashed var(--line); border-radius:10px;
+    margin-bottom:10px; margin-right:6px; overflow:hidden;
+  }
+  details.apt > summary{
+    list-style:none; cursor:pointer; padding:9px 12px;
+    background:var(--apt-soft); display:flex; align-items:center; gap:8px;
+    border-right:4px solid var(--apt);
+  }
+  details.apt > summary::-webkit-details-marker{ display:none; }
+  .chev.apt-chev{ color:var(--apt); }
+
+  .apt-name{
+    font-family:'IBM Plex Sans Arabic',sans-serif; font-weight:700; font-size:.9rem; color:var(--apt);
+    background:transparent; border:none; border-bottom:1.5px dashed transparent; flex:1 1 auto; min-width:0;
+  }
+  .apt-name:focus{ outline:none; border-bottom:1.5px dashed var(--apt); }
+  .badge.total.apt-badge{ color:var(--apt); border-color:var(--apt); }
+
+  .apt-body{ padding:10px 12px 12px; }
+
+  /* ---------- Room row ---------- */
+  .room-row{
+    display:grid;
+    grid-template-columns: 1fr 68px 16px 68px 90px 32px;
+    align-items:center; gap:6px;
+    background:var(--paper); border:1px solid var(--line); border-radius:8px;
+    padding:7px 8px; margin-bottom:7px;
+  }
+  .room-row input[type=text]{
+    font-family:'IBM Plex Sans Arabic',sans-serif; font-size:.85rem; color:var(--ink);
+    border:none; background:transparent; padding:4px 2px; width:100%; border-bottom:1.5px dashed transparent;
+  }
+  .room-row input[type=text]:focus{ outline:none; border-bottom:1.5px dashed var(--ink-soft); }
+  .dim-input{
+    font-family:'IBM Plex Mono',monospace; font-size:.85rem; text-align:center; direction:ltr;
+    border:1.5px solid var(--input); background:var(--input-soft); border-radius:6px; padding:5px 2px; width:100%;
+    color:#7A3E10;
+  }
+  .dim-input:focus{ outline:none; border-color:var(--input); box-shadow:0 0 0 2px rgba(193,101,28,.18); }
+  .x-sign{ text-align:center; color:var(--ink-soft); font-family:'IBM Plex Mono',monospace; }
+  .room-area{
+    font-family:'IBM Plex Mono',monospace; font-size:.82rem; font-weight:600; text-align:center;
+    background:var(--calc-soft); color:var(--calc); border-radius:6px; padding:6px 2px; direction:ltr;
+  }
+  .room-area.empty-area{ color:#9AAAB0; background:transparent; }
+  .del-room{ background:transparent; border:none; color:var(--danger); opacity:.55; cursor:pointer; padding:4px; border-radius:6px; }
+  .del-room:hover{ opacity:1; background:rgba(179,57,42,.08); }
+
+  .room-head{
+    display:grid; grid-template-columns: 1fr 68px 16px 68px 90px 32px; gap:6px;
+    font-size:.68rem; color:var(--ink-soft); padding:0 8px; margin-bottom:6px;
+  }
+  .room-head span{ text-align:center; }
+  .room-head span:first-child{ text-align:right; }
+
+  .apt-empty{ font-size:.78rem; color:var(--ink-soft); padding:4px 4px 8px; }
+
+  .room-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:2px; }
+  .chip{
+    font-family:'IBM Plex Sans Arabic',sans-serif; font-size:.76rem; font-weight:600;
+    border:1.5px solid var(--input); color:var(--input); background:#fff;
+    border-radius:20px; padding:6px 11px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;
+    transition:background .12s, color .12s;
+  }
+  .chip:active{ background:var(--input); color:#fff; }
+  .chip svg{ flex:none; }
+  .chip.chip-other{ border-color:var(--ink-soft); color:var(--ink-soft); }
+  .chip.chip-other:active{ background:var(--ink-soft); color:#fff; }
+
+  footer.summary{
+    max-width:760px; margin:24px auto 0; padding:0 16px;
+  }
+  .breakdown{
+    background:#fff; border:1.5px solid var(--line); border-radius:12px; padding:14px 16px; box-shadow:var(--shadow);
+  }
+  .breakdown h4{ font-family:'Tajawal',sans-serif; margin:0 0 10px; font-size:.9rem; color:var(--ink-soft); font-weight:700;}
+  .breakdown-row{ display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px dashed var(--line); font-size:.85rem;}
+  .breakdown-row:last-child{ border-bottom:none; }
+  .breakdown-row .fname{ color:var(--floor); font-weight:600; }
+  .breakdown-row .fval{ font-family:'IBM Plex Mono',monospace; color:var(--ink); }
+
+  @media (max-width:420px){
+    .room-row, .room-head{ grid-template-columns: 1fr 56px 12px 56px 78px 26px; }
+    .hero-total .val{ font-size:1.1rem; }
+  }
+
+  .confirm-overlay{
+    position:fixed; inset:0; background:rgba(15,39,51,.45); backdrop-filter: blur(2px);
+    display:none; align-items:center; justify-content:center; z-index:100; padding:20px;
+  }
+  .confirm-overlay.show{ display:flex; }
+  .confirm-box{
+    background:#fff; border-radius:14px; padding:22px 20px; max-width:340px; width:100%;
+    box-shadow:0 12px 32px rgba(15,39,51,.25); text-align:center;
+  }
+  .confirm-box p{ font-size:.95rem; color:var(--ink); margin:0 0 18px; line-height:1.6; }
+  .confirm-actions{ display:flex; gap:10px; }
+  .confirm-actions .btn{ flex:1; justify-content:center; padding:11px; font-size:.88rem; }
+  .confirm-cancel{ background:var(--floor-soft); color:var(--floor); }
+  .confirm-ok{ background:var(--danger); color:#fff; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-row">
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1F4E6B" stroke-width="1.8"><path d="M4 21V7l8-4 8 4v14" stroke-linejoin="round"/><path d="M9 21v-6h6v6" /><path d="M4 12h16" stroke-dasharray="2 2"/></svg>
+      <input id="buildingName" placeholder="اسم العمارة / المشروع" />
+    </div>
+    <div class="hero-total">
+      <div class="lbl">إجمالي مساحة العمارة</div>
+      <div class="val num" id="buildingTotal">0.00 م²</div>
+    </div>
+  </div>
+  <div class="save-status"><span class="save-dot" id="saveDot"></span><span id="saveText">جاهز</span></div>
+</header>
+
+<main>
+  <div class="top-actions">
+    <button class="btn btn-add-floor" id="addFloorBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+      إضافة دور
+    </button>
+    <button class="btn btn-add-roof" id="addRoofBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M3 11 12 4l9 7" stroke-linejoin="round" stroke-linecap="round"/><path d="M5 10v9h14v-9" stroke-linejoin="round"/></svg>
+      إضافة سطح
+    </button>
+  </div>
+
+  <div id="floorsContainer"></div>
+
+  <div class="empty" id="emptyState" style="display:none;">
+    <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#1F4E6B" stroke-width="1.5"><path d="M4 21V7l8-4 8 4v14" stroke-linejoin="round"/><path d="M9 21v-6h6v6"/></svg>
+    <h3>ما فيه أي أدوار بعد</h3>
+    <p>ابدأ بإضافة أول دور من الزر أعلاه، وبعدين ضيف الشقق والغرف تحته</p>
+  </div>
+</main>
+
+<footer class="summary" id="summaryFooter" style="display:none;">
+  <div class="breakdown">
+    <h4>ملخص المساحات حسب الدور</h4>
+    <div id="breakdownList"></div>
+  </div>
+</footer>
+
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <p id="confirmMessage"></p>
+    <div class="confirm-actions">
+      <button class="btn confirm-cancel" id="confirmCancelBtn" type="button">إلغاء</button>
+      <button class="btn confirm-ok" id="confirmOkBtn" type="button">حذف</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const STORAGE_KEY = "building-survey-data";
+  let data = { buildingName: "", floors: [] };
+  const openState = new Set(); // ids of expanded <details> (floors + apartments)
+  let saveTimer = null;
+
+  // ---------- helpers ----------
+  function uid(){
+    return 'id-' + Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+  }
+
+  function toNumber(v){
+    if (v === null || v === undefined) return null;
+    const s = String(v).trim().replace(",", ".");
+    if (s === "") return null;
+    const n = parseFloat(s);
+    return isNaN(n) ? null : n;
+  }
+
+  function roomArea(room){
+    const l = toNumber(room.length);
+    const w = toNumber(room.width);
+    if (l === null || w === null || l <= 0 || w <= 0) return null;
+    return l * w;
+  }
+
+  function aptTotal(apt){
+    return apt.rooms.reduce((sum, r) => {
+      const a = roomArea(r);
+      return sum + (a || 0);
+    }, 0);
+  }
+
+  function floorTotal(floor){
+    return floor.apartments.reduce((sum, a) => sum + aptTotal(a), 0);
+  }
+
+  function buildingTotal(){
+    return data.floors.reduce((sum, f) => sum + floorTotal(f), 0);
+  }
+
+  function fmt(n){
+    return n.toFixed(2) + " م²";
+  }
+
+  function showConfirm(message){
+    return new Promise(resolve => {
+      const overlay = document.getElementById("confirmOverlay");
+      document.getElementById("confirmMessage").textContent = message;
+      overlay.classList.add("show");
+
+      const okBtn = document.getElementById("confirmOkBtn");
+      const cancelBtn = document.getElementById("confirmCancelBtn");
+
+      function cleanup(result){
+        overlay.classList.remove("show");
+        okBtn.removeEventListener("click", onOk);
+        cancelBtn.removeEventListener("click", onCancel);
+        overlay.removeEventListener("click", onOverlay);
+        resolve(result);
+      }
+      function onOk(){ cleanup(true); }
+      function onCancel(){ cleanup(false); }
+      function onOverlay(e){ if (e.target === overlay) cleanup(false); }
+
+      okBtn.addEventListener("click", onOk);
+      cancelBtn.addEventListener("click", onCancel);
+      overlay.addEventListener("click", onOverlay);
+    });
+  }
+
+  const ORDINALS = ["الأول","الثاني","الثالث","الرابع","الخامس","السادس","السابع","الثامن",
+    "التاسع","العاشر","الحادي عشر","الثاني عشر","الثالث عشر","الرابع عشر","الخامس عشر",
+    "السادس عشر","السابع عشر","الثامن عشر","التاسع عشر","العشرون"];
+
+  function nextFloorName(){
+    const regularCount = data.floors.filter(f => f.type !== "roof").length;
+    if (regularCount === 0) return "الدور الأرضي";
+    const idx = regularCount - 1; // 1 regular floor so far -> "الأول"
+    if (idx < ORDINALS.length) return "الدور " + ORDINALS[idx];
+    return "الدور رقم " + (regularCount + 1);
+  }
+
+  const ROOM_TYPES = [
+    { label: "غرفة نوم", icon: "M3 20v-6a2 2 0 012-2h14a2 2 0 012 2v6M3 20h18M5 12V7a2 2 0 012-2h10a2 2 0 012 2v5" },
+    { label: "صالة", icon: "M4 18v-6a8 8 0 0116 0v6M2 18h20M4 18v2M20 18v2" },
+    { label: "مطبخ", icon: "M4 4h16v4H4zM6 8v12M18 8v12M10 12h4" },
+    { label: "دورة مياه", icon: "M5 12h14M7 12V6a2 2 0 012-2h1a2 2 0 012 2v6M5 12v7a1 1 0 001 1h12a1 1 0 001-1v-7" },
+    { label: "مساحة عامة", icon: "M4 21V10l8-6 8 6v11M9 21v-6h6v6" },
+  ];
+
+  function nextRoomName(apt, typeLabel){
+    const count = apt.rooms.filter(r => r.name === typeLabel || r.name.startsWith(typeLabel + " ")).length;
+    return count === 0 ? typeLabel : (typeLabel + " " + (count + 1));
+  }
+
+  // ---------- persistence (localStorage — works on any static host) ----------
+  async function load(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw){
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.floors)){
+          data = parsed;
+          data.floors.forEach(f => { openState.add(f.id); f.apartments.forEach(a => openState.add(a.id)); });
+        }
+      }
+    }catch(e){
+      // no existing data yet — start fresh
+    }
+    render();
+  }
+
+  function scheduleSave(){
+    const dot = document.getElementById("saveDot");
+    const txt = document.getElementById("saveText");
+    dot.className = "save-dot saving";
+    txt.textContent = "جارٍ الحفظ...";
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try{
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        dot.className = "save-dot";
+        txt.textContent = "تم الحفظ على هذا الجهاز";
+      }catch(e){
+        dot.className = "save-dot error";
+        txt.textContent = "تعذر الحفظ — تحقق من مساحة التخزين";
+        setTimeout(scheduleSave, 2500);
+      }
+    }, 450);
+  }
+
+  // ---------- mutations ----------
+  function addFloor(){
+    const f = { id: uid(), name: nextFloorName(), type: "floor", apartments: [] };
+    data.floors.push(f);
+    openState.add(f.id);
+    render(); scheduleSave();
+  }
+  function addRoof(){
+    const existingRoofs = data.floors.filter(f => f.type === "roof").length;
+    const name = existingRoofs === 0 ? "السطح" : "السطح " + (existingRoofs + 1);
+    const f = { id: uid(), name: name, type: "roof", apartments: [] };
+    data.floors.push(f);
+    openState.add(f.id);
+    render(); scheduleSave();
+  }
+  function deleteFloor(id){
+    data.floors = data.floors.filter(f => f.id !== id);
+    render(); scheduleSave();
+  }
+  function addApartment(floorId){
+    const floor = data.floors.find(f => f.id === floorId);
+    const a = { id: uid(), name: "شقة " + (floor.apartments.length + 1), rooms: [] };
+    floor.apartments.push(a);
+    openState.add(a.id);
+    render(); scheduleSave();
+  }
+  function deleteApartment(floorId, aptId){
+    const floor = data.floors.find(f => f.id === floorId);
+    floor.apartments = floor.apartments.filter(a => a.id !== aptId);
+    render(); scheduleSave();
+  }
+  function addRoom(floorId, aptId, name){
+    const floor = data.floors.find(f => f.id === floorId);
+    const apt = floor.apartments.find(a => a.id === aptId);
+    apt.rooms.push({ id: uid(), name: name || "", length: "", width: "" });
+    render(); scheduleSave();
+  }
+  function deleteRoom(floorId, aptId, roomId){
+    const floor = data.floors.find(f => f.id === floorId);
+    const apt = floor.apartments.find(a => a.id === aptId);
+    apt.rooms = apt.rooms.filter(r => r.id !== roomId);
+    render(); scheduleSave();
+  }
+
+  // ---------- rendering ----------
+  function el(tag, attrs, children){
+    const node = document.createElement(tag);
+    if (attrs) for (const k in attrs){
+      if (k === "class") node.className = attrs[k];
+      else if (k === "html") node.innerHTML = attrs[k];
+      else node.setAttribute(k, attrs[k]);
+    }
+    (children || []).forEach(c => { if (c) node.appendChild(c); });
+    return node;
+  }
+
+  function iconSvg(path, color, size){
+    const s = size || 15;
+    return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${color || 'currentColor'}" stroke-width="2.3"><path d="${path}"/></svg>`;
+  }
+  const ICON_PLUS = "M12 5v14M5 12h14";
+  const ICON_TRASH = "M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-8 0v13a1 1 0 001 1h6a1 1 0 001-1V7";
+  const ICON_CHEV = "M9 6l6 6-6 6";
+
+  function renderRoomRow(floorId, aptId, room){
+    const wrap = el("div", { class: "room-row" });
+
+    const nameInput = el("input", { type: "text", value: room.name, placeholder: "اسم الغرفة" });
+    nameInput.value = room.name;
+    nameInput.addEventListener("input", e => { room.name = e.target.value; scheduleSave(); });
+
+    const lenInput = el("input", { type: "text", inputmode: "decimal", class: "dim-input", placeholder: "الطول" });
+    lenInput.value = room.length;
+    lenInput.addEventListener("input", e => { room.length = e.target.value; updateAreaCell(); scheduleSave(); });
+
+    const xSign = el("div", { class: "x-sign" }); xSign.textContent = "×";
+
+    const widInput = el("input", { type: "text", inputmode: "decimal", class: "dim-input", placeholder: "العرض" });
+    widInput.value = room.width;
+    widInput.addEventListener("input", e => { room.width = e.target.value; updateAreaCell(); scheduleSave(); });
+
+    const areaCell = el("div", { class: "room-area" });
+    function updateAreaCell(){
+      const a = roomArea(room);
+      if (a === null){ areaCell.textContent = "—"; areaCell.classList.add("empty-area"); }
+      else { areaCell.textContent = a.toFixed(2); areaCell.classList.remove("empty-area"); }
+    }
+    updateAreaCell();
+
+    const delBtn = el("button", { class: "del-room", type: "button", title: "حذف الغرفة", html: iconSvg(ICON_TRASH, "currentColor", 15) });
+    delBtn.addEventListener("click", () => deleteRoom(floorId, aptId, room.id));
+
+    wrap.appendChild(nameInput);
+    wrap.appendChild(lenInput);
+    wrap.appendChild(xSign);
+    wrap.appendChild(widInput);
+    wrap.appendChild(areaCell);
+    wrap.appendChild(delBtn);
+    return wrap;
+  }
+
+  function renderApartment(floor, apt){
+    const details = el("details", { class: "apt" });
+    if (openState.has(apt.id)) details.setAttribute("open", "");
+    details.addEventListener("toggle", () => {
+      if (details.open) openState.add(apt.id); else openState.delete(apt.id);
+    });
+
+    const summary = el("summary");
+    summary.innerHTML = `<span class="chev apt-chev">${iconSvg(ICON_CHEV, "currentColor", 14)}</span>`;
+    const nameInput = el("input", { class: "apt-name" });
+    nameInput.value = apt.name;
+    nameInput.addEventListener("click", e => e.stopPropagation());
+    nameInput.addEventListener("input", e => { apt.name = e.target.value; scheduleSave(); });
+    const total = aptTotal(apt);
+    const badge = el("span", { class: "badge total apt-badge" });
+    badge.innerHTML = `<span class="num">${fmt(total)}</span>`;
+    const delBtn = el("button", { class: "btn-ghost", type: "button", title: "حذف الشقة", html: iconSvg(ICON_TRASH,"currentColor",15) });
+    delBtn.addEventListener("click", async e => { e.stopPropagation(); e.preventDefault(); const ok = await showConfirm(`حذف "${apt.name}" وكل غرفها؟`); if (ok) deleteApartment(floor.id, apt.id); });
+
+    summary.appendChild(nameInput);
+    summary.appendChild(badge);
+    summary.appendChild(delBtn);
+
+    const body = el("div", { class: "apt-body" });
+    if (apt.rooms.length > 0){
+      body.appendChild(el("div", { class: "room-head", html:
+        `<span>الغرفة</span><span>الطول</span><span></span><span>العرض</span><span>المساحة</span><span></span>` }));
+      apt.rooms.forEach(r => body.appendChild(renderRoomRow(floor.id, apt.id, r)));
+    } else {
+      body.appendChild(el("div", { class: "apt-empty" }, [document.createTextNode("لا توجد غرف بعد")]));
+    }
+    const chipRow = el("div", { class: "room-chips" });
+    ROOM_TYPES.forEach(t => {
+      const chip = el("button", { class: "chip", type: "button", html: iconSvg(t.icon, "currentColor", 14) + " " + t.label });
+      chip.addEventListener("click", () => addRoom(floor.id, apt.id, nextRoomName(apt, t.label)));
+      chipRow.appendChild(chip);
+    });
+    const otherChip = el("button", { class: "chip chip-other", type: "button", html: iconSvg(ICON_PLUS,"currentColor",14) + " أخرى" });
+    otherChip.addEventListener("click", () => addRoom(floor.id, apt.id, ""));
+    chipRow.appendChild(otherChip);
+    body.appendChild(chipRow);
+
+    details.appendChild(summary);
+    details.appendChild(body);
+    return details;
+  }
+
+  function renderFloor(floor){
+    const details = el("details", { class: floor.type === "roof" ? "floor roof" : "floor" });
+    if (openState.has(floor.id)) details.setAttribute("open", "");
+    details.addEventListener("toggle", () => {
+      if (details.open) openState.add(floor.id); else openState.delete(floor.id);
+    });
+
+    const summary = el("summary");
+    summary.innerHTML = `<span class="chev">${iconSvg(ICON_CHEV,"currentColor",16)}</span>`;
+    const nameInput = el("input", { class: "floor-name" });
+    nameInput.value = floor.name;
+    nameInput.addEventListener("click", e => e.stopPropagation());
+    nameInput.addEventListener("input", e => { floor.name = e.target.value; scheduleSave(); });
+    const countBadge = el("span", { class: "badge" });
+    countBadge.textContent = floor.apartments.length + " شقة";
+    const totalBadge = el("span", { class: "badge total" });
+    totalBadge.innerHTML = `<span class="num">${fmt(floorTotal(floor))}</span>`;
+    const delBtn = el("button", { class: "btn-ghost", type: "button", title: "حذف الدور", html: iconSvg(ICON_TRASH,"currentColor",16) });
+    delBtn.addEventListener("click", async e => { e.stopPropagation(); e.preventDefault(); const ok = await showConfirm(`حذف "${floor.name}" وكل شققه؟`); if (ok) deleteFloor(floor.id); });
+
+    summary.appendChild(nameInput);
+    summary.appendChild(countBadge);
+    summary.appendChild(totalBadge);
+    summary.appendChild(delBtn);
+
+    const body = el("div", { class: "floor-body" });
+    const toolbar = el("div", { class: "row-toolbar" });
+    const addAptBtn = el("button", { class: "btn btn-add-apt", type: "button", html: iconSvg(ICON_PLUS,"#fff",14) + " إضافة شقة" });
+    addAptBtn.addEventListener("click", () => addApartment(floor.id));
+    toolbar.appendChild(addAptBtn);
+    body.appendChild(toolbar);
+
+    floor.apartments.forEach(a => body.appendChild(renderApartment(floor, a)));
+
+    details.appendChild(summary);
+    details.appendChild(body);
+    return details;
+  }
+
+  function render(){
+    document.getElementById("buildingName").value = data.buildingName || "";
+    document.getElementById("buildingTotal").textContent = fmt(buildingTotal());
+
+    const container = document.getElementById("floorsContainer");
+    container.innerHTML = "";
+    data.floors.forEach(f => container.appendChild(renderFloor(f)));
+
+    document.getElementById("emptyState").style.display = data.floors.length === 0 ? "block" : "none";
+
+    const footer = document.getElementById("summaryFooter");
+    const list = document.getElementById("breakdownList");
+    list.innerHTML = "";
+    if (data.floors.length > 0){
+      footer.style.display = "block";
+      data.floors.forEach(f => {
+        const row = el("div", { class: "breakdown-row" });
+        const name = el("span", { class: "fname" }); name.textContent = f.name;
+        const val = el("span", { class: "fval num" }); val.textContent = fmt(floorTotal(f));
+        row.appendChild(name); row.appendChild(val);
+        list.appendChild(row);
+      });
+    } else {
+      footer.style.display = "none";
+    }
+  }
+
+  // ---------- wire up top-level controls ----------
+  document.getElementById("addFloorBtn").addEventListener("click", addFloor);
+  document.getElementById("addRoofBtn").addEventListener("click", addRoof);
+  document.getElementById("buildingName").addEventListener("input", e => { data.buildingName = e.target.value; scheduleSave(); });
+
+  load();
+})();
+</script>
+</body>
+</html>
